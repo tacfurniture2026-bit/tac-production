@@ -8,10 +8,10 @@
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
     <title>TAC生産管理</title>
-    <!-- 【強制キャッシュバスティング v6.90.1】 -->
+    <!-- 【強制キャッシュバスティング v6.91.0】 -->
     <script>
         (function() {
-            var currentVersion = 'v6.90.1';
+            var currentVersion = 'v6.91.0';
             var urlParams = new URLSearchParams(window.location.search);
             if (urlParams.get('v') !== currentVersion) {
                 // キャッシュ回避のため、バージョンパラメーターをつけて強制リダイレクト
@@ -26,7 +26,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="TAC生産管理">
-    <link rel="apple-touch-icon" href="icon-192.png?v=v6.90.1">
+    <link rel="apple-touch-icon" href="icon-192.png?v=v6.91.0">
     <link rel="manifest" href="manifest.json">
     <script>
         // モバイル版: インラインマニフェスト（mobile.htmlがスタンドアロンで配信される場合の対応）
@@ -35885,6 +35885,7 @@ function renderGantt() {
               <span style="display: inline-block; background: #3b82f6; color: white; padding: 2px 6px; border-radius: 4px; font-size: 0.75rem; margin-right: 8px; cursor: pointer;" onclick="event.stopPropagation(); navigateToOrder('${order.id}')">生産指示書 ↗</span>
               <span style="font-weight:600; cursor: pointer;" onclick="event.stopPropagation(); navigateToOrder('${order.id}')">[${order.orderNo}] ${order.projectName}</span> / ${order.productName} (数量: ${order.quantity}, 部材数: ${order.items ? order.items.length : 0}) <span style="margin-left:8px; font-size:0.8rem; background:var(--color-bg-secondary); padding:2px 4px; border-radius:4px;">色: ${order.color || '-'}</span>
               ${category ? `<span style="font-size:0.7rem; background:rgba(255,255,255,0.7); padding:1px 4px; border-radius:3px; color:#333; margin-left:8px;">${category}</span>` : ''}
+              ${formatOrderNotesHtml(order, 'inline')}
             </div>
             <span style="font-weight: normal; font-size: 0.85rem; ${dueStyle}">
               納期: ${formatDate(order.dueDate)} (進捗: <strong data-gantt-prog-text="${order.id}">${calculateProgress(order)}%</strong>)
@@ -37645,6 +37646,52 @@ function toggleShowCompleted() {
   renderOrders();
 }
 
+// 生産指示書の備考（追記された項目のみ）を表示用HTMLへ整形
+function formatOrderNotesHtml(order, mode = 'table') {
+  if (!order) return mode === 'table' ? '<span style="color:#94a3b8;">-</span>' : '';
+  const esc = (str) => String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+
+  const filled = [];
+  if (Array.isArray(order.notes)) {
+    order.notes.forEach((n, idx) => {
+      if (!n) return;
+      const val = String(n.value || '').trim();
+      if (!val) return;
+      const lbl = String(n.label || `備考${idx + 1}`).trim();
+      filled.push({ label: lbl, value: val });
+    });
+  }
+  if (filled.length === 0 && order.note && String(order.note).trim() !== '') {
+    filled.push({ label: '備考', value: String(order.note).trim() });
+  }
+
+  if (filled.length === 0) {
+    return mode === 'table' ? '<span style="color:#94a3b8;">-</span>' : '';
+  }
+
+  if (mode === 'table') {
+    return `<div style="display:flex; flex-direction:column; gap:3px; font-size:0.78rem; line-height:1.35;">${filled.map(n =>
+      `<div style="background:rgba(255,255,255,0.78); border:1px solid rgba(100,116,139,0.28); border-radius:4px; padding:2px 6px; color:#1e293b; word-break:break-word;"><span style="font-weight:700; color:#0369a1;">${esc(n.label)}:</span> ${esc(n.value)}</div>`
+    ).join('')}</div>`;
+  }
+
+  if (mode === 'card') {
+    return `<div style="display:flex; flex-wrap:wrap; gap:4px; margin-bottom:4px;">${filled.map(n =>
+      `<span style="font-size:0.68rem; background:#fef9c3; border:1px solid #fde047; color:#854d0e; padding:1px 5px; border-radius:4px; font-weight:600; word-break:break-word;">📝 ${esc(n.label)}: ${esc(n.value)}</span>`
+    ).join('')}</div>`;
+  }
+
+  // inline (ガントチャート見出し行など)
+  return `<span style="display:inline-flex; flex-wrap:wrap; gap:4px; margin-left:8px; vertical-align:middle;">${filled.map(n =>
+    `<span style="font-size:0.74rem; background:#fef9c3; border:1px solid #eab308; color:#713f12; padding:1px 6px; border-radius:4px; font-weight:600;">📝 ${esc(n.label)}: ${esc(n.value)}</span>`
+  ).join('')}</span>`;
+}
+
 function renderOrders() {
   try {
     const allOrders = DB.get(DB.KEYS.ORDERS) || [];
@@ -37681,7 +37728,7 @@ function renderOrders() {
     if (completedCheck) completedCheck.checked = showCompletedOrders;
 
     if (orders.length === 0) {
-      tbody.innerHTML = `<tr><td colspan="10" class="text-center text-muted p-4">表示できる指示書がありません (全${allOrders.length}件)</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="11" class="text-center text-muted p-4">表示できる指示書がありません (全${allOrders.length}件)</td></tr>`;
       return;
     }
 
@@ -37738,6 +37785,7 @@ function renderOrders() {
             </td>
             <td>${o.quantity || 0}</td>
             <td>${o.color || '-'}</td>
+            <td style="max-width: 220px; white-space: normal;">${formatOrderNotesHtml(o, 'table')}</td>
             <td>${o.startDate || '-'}</td>
             <td style="${dueDateStyle}">${o.dueDate || '-'}</td>
             <td>
@@ -49124,7 +49172,7 @@ window.printPaoAnalyticsPdf = function() {
                     <span class="logo-icon">🏭</span>
                     <span class="logo-text">TAC製造部</span>
                 </div>
-                <span class="app-version" style="font-size: 0.75rem; color: #a1a1aa; margin-top: 4px; margin-left: 2rem;">v6.90.1</span>
+                <span class="app-version" style="font-size: 0.75rem; color: #a1a1aa; margin-top: 4px; margin-left: 2rem;">v6.91.0</span>
                     <p>Production Management System</p>
                 </div>
                 <form id="login-form">
@@ -49151,7 +49199,7 @@ window.printPaoAnalyticsPdf = function() {
                     <span class="logo-icon">🏭</span>
                     <span class="logo-text">TAC製造部</span>
                 </div>
-                <span class="app-version" style="font-size: 0.75rem; color: #a1a1aa; margin-top: 4px; margin-left: 2rem;">v6.90.1</span>
+                <span class="app-version" style="font-size: 0.75rem; color: #a1a1aa; margin-top: 4px; margin-left: 2rem;">v6.91.0</span>
             </div>
             <nav class="sidebar-nav">
                 <a href="#" class="nav-item active" data-page="dashboard">
@@ -49238,7 +49286,7 @@ window.printPaoAnalyticsPdf = function() {
             <!-- ダッシュボード -->
             <div id="page-dashboard" class="page active">
                 <div class="page-header">
-                    <h1>▣ ダッシュボード <span style="font-size: 0.6em; color: #a1a1aa; vertical-align: middle; margin-left: 8px;">v6.90.1</span></h1>
+                    <h1>▣ ダッシュボード <span style="font-size: 0.6em; color: #a1a1aa; vertical-align: middle; margin-left: 8px;">v6.91.0</span></h1>
                     <p>生産状況の概要</p>
                 </div>
                 
@@ -49678,6 +49726,7 @@ window.printPaoAnalyticsPdf = function() {
                                     <th>品名</th>
                                     <th>数量</th>
                                     <th>色</th>
+                                    <th>備考</th>
                                     <th>着工日</th>
                                     <th>納期</th>
                                     <th>進捗</th>
@@ -50464,7 +50513,7 @@ window.printPaoAnalyticsPdf = function() {
                     <span>ログアウト</span>
                 </button>
                 <div style="text-align: center; color: #a1a1aa; font-size: 0.8rem; margin-top: 1.5rem; padding-bottom: 1rem;">
-                    Version: v6.90.1
+                    Version: v6.91.0
                 </div>
             </div>
         </div>

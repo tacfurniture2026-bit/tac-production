@@ -1307,6 +1307,7 @@ function renderGantt() {
               <span style="display: inline-block; background: #3b82f6; color: white; padding: 2px 6px; border-radius: 4px; font-size: 0.75rem; margin-right: 8px; cursor: pointer;" onclick="event.stopPropagation(); jumpToOrder('${order.id}')">生産指示書 ↗</span>
               <span style="font-weight:600; cursor: pointer;" onclick="event.stopPropagation(); jumpToOrder('${order.id}')">[${order.orderNo}] ${order.projectName}</span> / ${order.productName} (数量: ${order.quantity}, 部材数: ${order.items ? order.items.length : 0}) <span style="margin-left:8px; font-size:0.8rem; background:var(--color-bg-secondary); padding:2px 4px; border-radius:4px;">色: ${order.color || '-'}</span>
               ${category ? `<span style="font-size:0.7rem; background:rgba(255,255,255,0.7); padding:1px 4px; border-radius:3px; color:#333; margin-left:8px;">${category}</span>` : ''}
+              ${formatOrderNotesHtml(order, 'inline')}
             </div>
             <span style="font-weight: normal; font-size: 0.85rem; ${dueStyle}">
               納期: ${formatDate(order.dueDate)} (進捗: <strong data-gantt-prog-text="${order.id}">${calculateProgress(order)}%</strong>)
@@ -1644,6 +1645,7 @@ function renderGanttTimelineView(filtered, boms, defects, allProcesses, priority
             <span style="font-size:0.74rem; font-weight:700; color:#334155; margin-left:4px;">×${order.quantity}台</span>
             ${order.color ? `<span style="font-size:0.68rem; background:rgba(255,255,255,0.75); border:1px solid #cbd5e1; padding:0 4px; border-radius:3px; margin-left:4px; font-weight:600;">色:${order.color}</span>` : ''}
           </div>
+          ${formatOrderNotesHtml(order, 'card')}
 
           <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; font-size:0.74rem; color:#334155; margin-bottom:5px; flex-wrap:wrap;">
             <span>期間: <strong>${startObj ? formatDate(order.startDate) : formatDate(effectiveStart) + '(予)'}</strong> 〜 <strong style="color:#0f172a; font-size:0.8rem;">${formatDate(order.dueDate)}</strong></span>
@@ -3133,6 +3135,52 @@ function toggleShowCompleted() {
   renderOrders();
 }
 
+// 生産指示書の備考（追記された項目のみ）を表示用HTMLへ整形
+function formatOrderNotesHtml(order, mode = 'table') {
+  if (!order) return mode === 'table' ? '<span style="color:#94a3b8;">-</span>' : '';
+  const esc = (str) => String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+
+  const filled = [];
+  if (Array.isArray(order.notes)) {
+    order.notes.forEach((n, idx) => {
+      if (!n) return;
+      const val = String(n.value || '').trim();
+      if (!val) return;
+      const lbl = String(n.label || `備考${idx + 1}`).trim();
+      filled.push({ label: lbl, value: val });
+    });
+  }
+  if (filled.length === 0 && order.note && String(order.note).trim() !== '') {
+    filled.push({ label: '備考', value: String(order.note).trim() });
+  }
+
+  if (filled.length === 0) {
+    return mode === 'table' ? '<span style="color:#94a3b8;">-</span>' : '';
+  }
+
+  if (mode === 'table') {
+    return `<div style="display:flex; flex-direction:column; gap:3px; font-size:0.78rem; line-height:1.35;">${filled.map(n =>
+      `<div style="background:rgba(255,255,255,0.78); border:1px solid rgba(100,116,139,0.28); border-radius:4px; padding:2px 6px; color:#1e293b; word-break:break-word;"><span style="font-weight:700; color:#0369a1;">${esc(n.label)}:</span> ${esc(n.value)}</div>`
+    ).join('')}</div>`;
+  }
+
+  if (mode === 'card') {
+    return `<div style="display:flex; flex-wrap:wrap; gap:4px; margin-bottom:4px;">${filled.map(n =>
+      `<span style="font-size:0.68rem; background:#fef9c3; border:1px solid #fde047; color:#854d0e; padding:1px 5px; border-radius:4px; font-weight:600; word-break:break-word;">📝 ${esc(n.label)}: ${esc(n.value)}</span>`
+    ).join('')}</div>`;
+  }
+
+  // inline (ガントチャート見出し行など)
+  return `<span style="display:inline-flex; flex-wrap:wrap; gap:4px; margin-left:8px; vertical-align:middle;">${filled.map(n =>
+    `<span style="font-size:0.74rem; background:#fef9c3; border:1px solid #eab308; color:#713f12; padding:1px 6px; border-radius:4px; font-weight:600;">📝 ${esc(n.label)}: ${esc(n.value)}</span>`
+  ).join('')}</span>`;
+}
+
 function renderOrders() {
   try {
     const allOrders = DB.get(DB.KEYS.ORDERS) || [];
@@ -3169,7 +3217,7 @@ function renderOrders() {
     if (completedCheck) completedCheck.checked = showCompletedOrders;
 
     if (orders.length === 0) {
-      tbody.innerHTML = `<tr><td colspan="10" class="text-center text-muted p-4">表示できる指示書がありません (全${allOrders.length}件)</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="12" class="text-center text-muted p-4">表示できる指示書がありません (全${allOrders.length}件)</td></tr>`;
       return;
     }
 
@@ -3229,6 +3277,7 @@ function renderOrders() {
             </td>
             <td>${o.quantity || 0}</td>
             <td>${o.color || '-'}</td>
+            <td style="max-width: 240px; white-space: normal;">${formatOrderNotesHtml(o, 'table')}</td>
             <td>${o.startDate || '-'}</td>
             <td style="${dueDateStyle}">${o.dueDate || '-'}</td>
             <td>
