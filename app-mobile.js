@@ -1208,7 +1208,6 @@ function renderGantt() {
               <span style="display: inline-block; background: #3b82f6; color: white; padding: 2px 6px; border-radius: 4px; font-size: 0.75rem; margin-right: 8px; cursor: pointer;" onclick="event.stopPropagation(); navigateToOrder('${order.id}')">生産指示書 ↗</span>
               <span style="font-weight:600; cursor: pointer;" onclick="event.stopPropagation(); navigateToOrder('${order.id}')">[${order.orderNo}] ${order.projectName}</span> / ${order.productName} (数量: ${order.quantity}, 部材数: ${order.items ? order.items.length : 0}) <span style="margin-left:8px; font-size:0.8rem; background:var(--color-bg-secondary); padding:2px 4px; border-radius:4px;">色: ${order.color || '-'}</span>
               ${category ? `<span style="font-size:0.7rem; background:rgba(255,255,255,0.7); padding:1px 4px; border-radius:3px; color:#333; margin-left:8px;">${category}</span>` : ''}
-              ${formatOrderNotesHtml(order, 'inline')}
             </div>
             <span style="font-weight: normal; font-size: 0.85rem; ${dueStyle}">
               納期: ${formatDate(order.dueDate)} (進捗: <strong data-gantt-prog-text="${order.id}">${calculateProgress(order)}%</strong>)

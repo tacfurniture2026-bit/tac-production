@@ -1307,7 +1307,6 @@ function renderGantt() {
               <span style="display: inline-block; background: #3b82f6; color: white; padding: 2px 6px; border-radius: 4px; font-size: 0.75rem; margin-right: 8px; cursor: pointer;" onclick="event.stopPropagation(); jumpToOrder('${order.id}')">生産指示書 ↗</span>
               <span style="font-weight:600; cursor: pointer;" onclick="event.stopPropagation(); jumpToOrder('${order.id}')">[${order.orderNo}] ${order.projectName}</span> / ${order.productName} (数量: ${order.quantity}, 部材数: ${order.items ? order.items.length : 0}) <span style="margin-left:8px; font-size:0.8rem; background:var(--color-bg-secondary); padding:2px 4px; border-radius:4px;">色: ${order.color || '-'}</span>
               ${category ? `<span style="font-size:0.7rem; background:rgba(255,255,255,0.7); padding:1px 4px; border-radius:3px; color:#333; margin-left:8px;">${category}</span>` : ''}
-              ${formatOrderNotesHtml(order, 'inline')}
             </div>
             <span style="font-weight: normal; font-size: 0.85rem; ${dueStyle}">
               納期: ${formatDate(order.dueDate)} (進捗: <strong data-gantt-prog-text="${order.id}">${calculateProgress(order)}%</strong>)
@@ -1645,7 +1644,6 @@ function renderGanttTimelineView(filtered, boms, defects, allProcesses, priority
             <span style="font-size:0.74rem; font-weight:700; color:#334155; margin-left:4px;">×${order.quantity}台</span>
             ${order.color ? `<span style="font-size:0.68rem; background:rgba(255,255,255,0.75); border:1px solid #cbd5e1; padding:0 4px; border-radius:3px; margin-left:4px; font-weight:600;">色:${order.color}</span>` : ''}
           </div>
-          ${formatOrderNotesHtml(order, 'card')}
 
           <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; font-size:0.74rem; color:#334155; margin-bottom:5px; flex-wrap:wrap;">
             <span>期間: <strong>${startObj ? formatDate(order.startDate) : formatDate(effectiveStart) + '(予)'}</strong> 〜 <strong style="color:#0f172a; font-size:0.8rem;">${formatDate(order.dueDate)}</strong></span>
