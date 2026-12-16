@@ -2968,9 +2968,9 @@ function toggleShowCompleted() {
   renderOrders();
 }
 
-// 生産指示書の備考（追記された項目のみ）を表示用HTMLへ整形
+// 生産指示書の備考（内容が記入された項目のみ表示、未記入は非表示）
 function formatOrderNotesHtml(order, mode = 'table') {
-  if (!order) return mode === 'table' ? '<span style="color:#94a3b8;">-</span>' : '';
+  if (!order) return '';
   const esc = (str) => String(str || '')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
@@ -2978,40 +2978,28 @@ function formatOrderNotesHtml(order, mode = 'table') {
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
 
+  const defaultLabels = ['採光部', 'エアタイト', '床材', '備考1', '備考2', '備考3', '備考4', '備考5', '備考6', '備考7'];
   const filled = [];
   if (Array.isArray(order.notes)) {
     order.notes.forEach((n, idx) => {
       if (!n) return;
       const val = String(n.value || '').trim();
       if (!val) return;
-      const lbl = String(n.label || `備考${idx + 1}`).trim();
+      const lbl = String(n.label || defaultLabels[idx] || `備考${idx + 1}`).trim();
       filled.push({ label: lbl, value: val });
     });
   }
   if (filled.length === 0 && order.note && String(order.note).trim() !== '') {
-    filled.push({ label: '備考', value: String(order.note).trim() });
+    filled.push({ label: '備考1', value: String(order.note).trim() });
   }
 
   if (filled.length === 0) {
-    return mode === 'table' ? '<span style="color:#94a3b8;">-</span>' : '';
+    return '';
   }
 
-  if (mode === 'table') {
-    return `<div style="display:flex; flex-direction:column; gap:3px; font-size:0.78rem; line-height:1.35;">${filled.map(n =>
-      `<div style="background:rgba(255,255,255,0.78); border:1px solid rgba(100,116,139,0.28); border-radius:4px; padding:2px 6px; color:#1e293b; word-break:break-word;"><span style="font-weight:700; color:#0369a1;">${esc(n.label)}:</span> ${esc(n.value)}</div>`
-    ).join('')}</div>`;
-  }
-
-  if (mode === 'card') {
-    return `<div style="display:flex; flex-wrap:wrap; gap:4px; margin-bottom:4px;">${filled.map(n =>
-      `<span style="font-size:0.68rem; background:#fef9c3; border:1px solid #fde047; color:#854d0e; padding:1px 5px; border-radius:4px; font-weight:600; word-break:break-word;">📝 ${esc(n.label)}: ${esc(n.value)}</span>`
-    ).join('')}</div>`;
-  }
-
-  // inline (ガントチャート見出し行など)
-  return `<span style="display:inline-flex; flex-wrap:wrap; gap:4px; margin-left:8px; vertical-align:middle;">${filled.map(n =>
-    `<span style="font-size:0.74rem; background:#fef9c3; border:1px solid #eab308; color:#713f12; padding:1px 6px; border-radius:4px; font-weight:600;">📝 ${esc(n.label)}: ${esc(n.value)}</span>`
-  ).join('')}</span>`;
+  return `<div style="display:flex; flex-direction:column; gap:4px; width:100%; font-size:0.8rem; line-height:1.4;">${filled.map(n =>
+    `<div style="width:100%; box-sizing:border-box; background:rgba(255,255,255,0.85); border:1px solid rgba(100,116,139,0.3); border-radius:5px; padding:3px 8px; color:#1e293b; word-break:break-word;"><span style="font-weight:700; color:#0369a1;">${esc(n.label)}:</span> ${esc(n.value)}</div>`
+  ).join('')}</div>`;
 }
 
 function renderOrders() {
@@ -3107,7 +3095,7 @@ function renderOrders() {
             </td>
             <td>${o.quantity || 0}</td>
             <td>${o.color || '-'}</td>
-            <td style="max-width: 220px; white-space: normal;">${formatOrderNotesHtml(o, 'table')}</td>
+            <td style="min-width: 240px; max-width: 340px; white-space: normal;">${formatOrderNotesHtml(o, 'table')}</td>
             <td>${o.startDate || '-'}</td>
             <td style="${dueDateStyle}">${o.dueDate || '-'}</td>
             <td>
@@ -3653,7 +3641,7 @@ function showAddOrderModal() {
   const products = [...new Set(boms.map(b => String(b.productName || '')))].sort();
 
   // 備考欄のデフォルトラベル
-  const defaultNoteLabels = ['採光部', '丁番色', '備考3', '備考4', '備考5', '備考6', '備考7', '備考8', '備考9', '備考10'];
+  const defaultNoteLabels = ['採光部', 'エアタイト', '床材', '備考1', '備考2', '備考3', '備考4', '備考5', '備考6', '備考7'];
   const notesFields = [];
   for (let i = 1; i <= 10; i++) {
     notesFields.push(`
@@ -4310,10 +4298,15 @@ function editOrder(id) {
   // 備考欄
   const notesFields = [];
   const currentNotes = order.notes || [];
-  const defaultNoteLabels = ['採光部', '丁番色', '備考3', '備考4', '備考5', '備考6', '備考7', '備考8', '備考9', '備考10'];
+  const defaultNoteLabels = ['採光部', 'エアタイト', '床材', '備考1', '備考2', '備考3', '備考4', '備考5', '備考6', '備考7'];
 
   for (let i = 1; i <= 10; i++) {
-    const note = currentNotes[i - 1] || { label: defaultNoteLabels[i - 1], value: '' };
+    const existingNote = currentNotes[i - 1];
+    const hasValue = existingNote && String(existingNote.value || '').trim() !== '';
+    const note = {
+      label: hasValue ? (existingNote.label || defaultNoteLabels[i - 1]) : defaultNoteLabels[i - 1],
+      value: existingNote ? (existingNote.value || '') : ''
+    };
     notesFields.push(`
       <div class="form-group" style="margin-bottom: 0.5rem;">
         <div class="note-row">
